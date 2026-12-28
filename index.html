@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HC동화주택 영업현황</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #1e3a5f;
+      --accent: #2563eb;
+      --success: #0f766e;
+      --warn: #b45309;
+      --danger: #b91c1c;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+    body { background: #e5e7eb; color: var(--text); display: flex; justify-content: center; min-height: 100vh; }
+    
+    /* 잠금 화면 스타일 */
+    #lockScreen {
+      position: fixed;
+      inset: 0;
+      background: var(--primary);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+      padding: 20px;
+    }
+    .lock-card {
+      background: #fff;
+      width: 100%;
+      max-width: 340px;
+      border-radius: 16px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+    }
+    .lock-icon {
+      width: 48px;
+      height: 48px;
+      background: #eff6ff;
+      color: var(--primary);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 14px;
+      font-size: 22px;
+    }
+    .lock-title { font-size: 18px; font-weight: 800; color: var(--primary); margin-bottom: 4px; }
+    .lock-sub { font-size: 12px; color: var(--muted); margin-bottom: 18px; }
+    .lock-input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 16px;
+      text-align: center;
+      letter-spacing: 3px;
+      margin-bottom: 10px;
+      outline: none;
+    }
+    .lock-input:focus { border-color: var(--accent); }
+    .lock-err { font-size: 12px; color: var(--danger); min-height: 18px; margin-bottom: 6px; font-weight: 600; }
+    .lock-btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .lock-btn:active { opacity: 0.9; }
+    .lock-check {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 12px;
+      cursor: pointer;
+    }
+
+    .app { width: 100%; max-width: 480px; background: var(--bg); min-height: 100vh; display: none; flex-direction: column; box-shadow: 0 0 24px rgba(0,0,0,0.08); }
+    .app.unlocked { display: flex; }
+    header { background: var(--primary); color: #fff; padding: 16px 16px 12px; position: sticky; top: 0; z-index: 20; }
+    .header-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .header-top h1 { font-size: 18px; font-weight: 700; flex: 1; }
+    .header-actions { display: flex; align-items: center; gap: 6px; }
+    .badge { font-size: 11px; background: rgba(255,255,255,0.18); padding: 4px 8px; border-radius: 999px; }
+    .btn-lock-sm { font-size: 11px; background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.3); padding: 3px 8px; border-radius: 6px; cursor: pointer; }
+    .header-sub { font-size: 12px; opacity: 0.85; margin-top: 4px; display: flex; justify-content: space-between; align-items: center; }
+    .month-select { background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.3); border-radius: 6px; padding: 2px 6px; font-size: 12px; }
+    .month-select option { color: #111; }
+    nav.tabs { display: flex; background: #fff; border-bottom: 1px solid var(--border); position: sticky; top: 68px; z-index: 19; }
+    nav.tabs button { flex: 1; padding: 12px 6px; border: none; background: transparent; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; }
+    nav.tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
+    main { padding: 14px; flex: 1; padding-bottom: 32px; }
+    .section { display: none; }
+    .section.active { display: block; }
+    .toggle-row { display: flex; gap: 6px; margin-bottom: 12px; }
+    .pill { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: #fff; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; text-align: center; }
+    .pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .kpi-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 14px; }
+    .card { background: var(--card); border-radius: 12px; padding: 14px; border: 1px solid var(--border); margin-bottom: 10px; }
+    .kpi-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+    .kpi-title { font-size: 13px; font-weight: 700; color: var(--muted); }
+    .kpi-rate { font-size: 16px; font-weight: 800; color: var(--accent); }
+    .kpi-val { font-size: 22px; font-weight: 800; margin-bottom: 2px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    .progress-bg { height: 8px; background: #e5e7eb; border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.3s ease; }
+    .progress-fill.good { background: var(--success); }
+    .progress-fill.warn { background: var(--warn); }
+    .list-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .list-item:last-child { border-bottom: none; }
+    .li-name { font-size: 13px; font-weight: 700; }
+    .li-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .li-right { text-align: right; }
+    .li-val { font-size: 14px; font-weight: 700; }
+    .li-rate { font-size: 11px; font-weight: 700; color: var(--accent); }
+    .li-rate.over { color: var(--success); }
+    .notice { background: #fef3c7; border: 1px solid #fde68a; color: #92400e; font-size: 11px; padding: 10px 12px; border-radius: 8px; margin-top: 10px; line-height: 1.45; }
+    .chip-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 8px; }
+    .chip { white-space: nowrap; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: #fff; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; }
+    .chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .chart-box { position: relative; height: 260px; }
+    .form-group { margin-bottom: 10px; }
+    .form-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--border); }
+    .form-row label { font-size: 13px; font-weight: 600; }
+    .form-row input { width: 130px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; text-align: right; font-size: 13px; }
+    .btn { width: 100%; padding: 11px; border: none; border-radius: 8px; background: var(--accent); color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 8px; }
+    .btn-sec { background: #fff; color: var(--primary); border: 1px solid var(--border); margin-top: 8px; }
+    .profit-preview { background: #eff6ff; padding: 10px; border-radius: 8px; font-size: 12px; color: var(--primary); margin-top: 8px; display: flex; justify-content: space-between; font-weight: 700; }
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #111827; color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 12px; opacity: 0; pointer-events: none; transition: opacity 0.25s; z-index: 50; }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <!-- 비밀번호 잠금 화면 -->
+  <div id="lockScreen">
+    <div class="lock-card">
+      <div class="lock-icon">🔒</div>
+      <div class="lock-title">HC동화주택 영업현황</div>
+      <div class="lock-sub">내부 관계자 전용입니다. 비밀번호를 입력하세요.</div>
+      <input type="password" id="pwInput" class="lock-input" placeholder="비밀번호" inputmode="text" />
+      <div id="pwErr" class="lock-err"></div>
+      <button id="pwBtn" class="lock-btn">확인</button>
+      <label class="lock-check">
+        <input type="checkbox" id="rememberPw" />
+        <span>이 기기에서 로그인 유지</span>
+      </label>
+    </div>
+  </div>
+
+  <!-- 메인 앱 -->
+  <div class="app" id="mainApp">
+    <header>
+      <div class="header-top">
+        <h1>HC동화주택 영업현황</h1>
+        <div class="header-actions">
+          <span class="badge">단위: 백만원</span>
+          <button class="btn-lock-sm" id="logoutBtn" title="잠금">잠금</button>
+        </div>
+      </div>
+      <div class="header-sub">
+        <span>수주 VAT 포함 · 매출/매입/이윤 VAT 별도</span>
+        <select id="monthFilter" class="month-select"></select>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="active" data-tab="summary">경영 요약</button>
+      <button data-tab="chart">누계 추이</button>
+      <button data-tab="input">실적 입력</button>
+    </nav>
+
+    <main>
+      <section id="tab-summary" class="section active">
+        <div class="toggle-row">
+          <button class="pill active" id="mode-cum">누계 기준</button>
+          <button class="pill" id="mode-mon">당월 기준</button>
+        </div>
+        <div class="kpi-grid" id="kpiCards"></div>
+        <div class="card">
+          <div style="font-size:13px;font-weight:700;margin-bottom:6px;">수주 부문별 상세</div>
+          <div id="orderBreakdown"></div>
+        </div>
+        <div class="card">
+          <div style="font-size:13px;font-weight:700;margin-bottom:6px;">매출 · 이윤 부문별 상세</div>
+          <div id="salesProfitBreakdown"></div>
+        </div>
+        <div id="noticeBox" class="notice"></div>
+      </section>
+
+      <section id="tab-chart" class="section">
+        <div class="chip-row" id="chartChips">
+          <button class="chip active" data-series="orderTotal">수주 합계</button>
+          <button class="chip" data-series="govArch">관급 건축</button>
+          <button class="chip" data-series="privateOrder">민간 수주</button>
+          <button class="chip" data-series="salesTotal">매출 합계</button>
+          <button class="chip" data-series="profitTotal">이윤 합계</button>
+        </div>
+        <div class="card">
+          <div style="font-size:13px;font-weight:700;margin-bottom:8px;" id="chartTitle">수주 합계 누계 추이 (막대: 실적, 선: 목표)</div>
+          <div class="chart-box">
+            <canvas id="trendChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-input" class="section">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <span style="font-size:14px;font-weight:700;">월별 실적 입력</span>
+            <select id="inputMonth" style="padding:4px 8px;border:1px solid var(--border);border-radius:6px;font-size:13px;"></select>
+          </div>
+          <div id="inputForm"></div>
+          <div class="profit-preview">
+            <span>당월 자동 계산 이윤 (매출 - 매입)</span>
+            <span id="calcProfitLabel">0 백만원</span>
+          </div>
+          <button class="btn" id="saveBtn">저장 및 대시보드 반영</button>
+          <button class="btn btn-sec" id="resetBtn">초기 최신 데이터(매출·매입 11월 이동 반영)로 복원</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast">저장되었습니다.</div>
+
+  <script>
+    // ==============================
+    // 비밀번호 설정 (여기만 수정하세요!)
+    // ==============================
+    const APP_PASSWORD = "3600";
+    const AUTH_KEY = "hc_sales_auth_2026_v2";
+
+    const STORAGE_KEY = "monthly_mgmt_2026_v3";
+    const MONTHS = ["1월","2월","3월","4월","5월","6월","7월","8월","9월","10월","11월","12월"];
+
+    const DEFAULT_DATA = {
+      order: {
+        govArch: { name: "관급 건축", goal: [2084,2084,2084,2084,2083,2083,2083,2083,2083,2083,2083,2083], act: [null,null,3,null,null,304,null,null,null,null,973,8413] },
+        govCivil: { name: "관급 토목", goal: [417,417,417,417,417,417,417,417,416,416,416,416], act: [null,null,null,null,43,null,null,null,null,null,null,null] },
+        govLand: { name: "관급 조경", goal: [167,167,167,167,167,167,167,167,166,166,166,166], act: [null,275,null,null,22,-12,null,null,205,null,null,null] },
+        govElec: { name: "관급 전기", goal: [42,42,42,42,42,42,42,42,41,41,41,41], act: [null,null,11,null,null,null,null,null,null,609,null,null] },
+        govFire: { name: "관급 소방", goal: [42,42,42,42,42,42,42,42,41,41,41,41], act: [null,null,null,null,null,null,null,503,null,null,null,null] },
+        private: { name: "민간", goal: [1667,1667,1667,1667,1667,1667,1667,1667,1666,1666,1666,1666], act: [13203,null,null,394,null,null,-3,null,null,null,null,null] },
+        dev: { name: "사업개발", goal: [2667,2667,2667,2667,2667,2667,2667,2667,2666,2666,2666,2666], act: [null,null,null,null,null,null,null,null,null,null,null,null] }
+      },
+      sales: {
+        gov: { name: "관급 매출", goal: [1639,1639,1639,1639,1638,1638,1638,1638,1638,1638,1638,1638], act: [null,null,null,null,null,null,null,null,null,null,14763,null] },
+        private: { name: "민간 매출", goal: [487,487,487,487,487,487,487,487,486,486,486,486], act: [null,null,null,null,null,null,null,null,null,null,2165,null] },
+        dev: { name: "사업개발 매출", goal: [0,0,0,0,0,0,0,0,0,0,0,0], act: [null,null,null,null,null,null,null,null,null,null,0,null] }
+      },
+      purchase: {
+        gov: { name: "관급 매입", act: [null,null,null,null,null,null,null,null,null,null,13820,null] },
+        private: { name: "민간 매입", act: [null,null,null,null,null,null,null,null,null,null,2024,null] },
+        dev: { name: "사업개발 매입", act: [null,null,null,null,null,null,null,null,null,null,0,null] }
+      },
+      profitGoal: {
+        gov: [129,129,129,129,129,129,129,129,129,128,128,128],
+        private: [22,22,22,21,21,21,21,21,21,21,21,21],
+        dev: [0,0,0,0,0,0,0,0,0,0,0,0]
+      }
+    };
+
+    function unlockApp() {
+      document.getElementById("lockScreen").style.display = "none";
+      document.getElementById("mainApp").classList.add("unlocked");
+      renderAll();
+    }
+
+    function lockApp() {
+      localStorage.removeItem(AUTH_KEY);
+      sessionStorage.removeItem(AUTH_KEY);
+      document.getElementById("pwInput").value = "";
+      document.getElementById("pwErr").textContent = "";
+      document.getElementById("mainApp").classList.remove("unlocked");
+      document.getElementById("lockScreen").style.display = "flex";
+    }
+
+    function checkPassword() {
+      const val = document.getElementById("pwInput").value.trim();
+      const remember = document.getElementById("rememberPw").checked;
+      if (val === APP_PASSWORD) {
+        if (remember) localStorage.setItem(AUTH_KEY, "ok");
+        else sessionStorage.setItem(AUTH_KEY, "ok");
+        unlockApp();
+      } else {
+        document.getElementById("pwErr").textContent = "비밀번호가 일치하지 않습니다.";
+        document.getElementById("pwInput").value = "";
+        document.getElementById("pwInput").focus();
+      }
+    }
+
+    document.getElementById("pwBtn").addEventListener("click", checkPassword);
+    document.getElementById("pwInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") checkPassword();
+    });
+    document.getElementById("logoutBtn").addEventListener("click", lockApp);
+
+    function loadData() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) { try { return JSON.parse(raw); } catch(e) {} }
+      return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    }
+
+    let db = loadData();
+    let viewMonth = 11;
+    let viewMode = "cum";
+    let activeSeries = "orderTotal";
+    let chartInstance = null;
+
+    const fmt = (n) => (n === null || n === undefined || isNaN(n)) ? "–" : Number(n).toLocaleString("ko-KR");
+    const pct = (act, goal) => (!goal || goal === 0) ? "–" : ((act / goal) * 100).toFixed(1) + "%";
+    const sum = (arr, endIdx) => arr.slice(0, endIdx + 1).reduce((a, b) => a + (b || 0), 0);
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 1800);
+    }
+
+    function initSelectors() {
+      const mf = document.getElementById("monthFilter");
+      const im = document.getElementById("inputMonth");
+      MONTHS.forEach((m, idx) => {
+        const o1 = new Option(m + "말 기준", idx, idx === 11, idx === 11);
+        const o2 = new Option(m, idx, idx === 10, idx === 10);
+        mf.add(o1); im.add(o2);
+      });
+      mf.addEventListener("change", (e) => { viewMonth = Number(e.target.value); renderAll(); });
+      im.addEventListener("change", () => renderInputForm());
+    }
+
+    function calcAgg(mIdx, mode) {
+      const getVal = (arr) => mode === "cum" ? sum(arr, mIdx) : (arr[mIdx] || 0);
+      const orderGoal = Object.values(db.order).reduce((s, o) => s + getVal(o.goal), 0);
+      const orderAct = Object.values(db.order).reduce((s, o) => s + getVal(o.act), 0);
+      const salesGoal = Object.values(db.sales).reduce((s, o) => s + getVal(o.goal), 0);
+      const salesAct = Object.values(db.sales).reduce((s, o) => s + getVal(o.act), 0);
+      const purAct = Object.values(db.purchase).reduce((s, o) => s + getVal(o.act), 0);
+      const profitGoal = getVal(db.profitGoal.gov) + getVal(db.profitGoal.private) + getVal(db.profitGoal.dev);
+      const profitAct = salesAct - purAct;
+      return { orderGoal, orderAct, salesGoal, salesAct, purAct, profitGoal, profitAct };
+    }
+
+    function renderSummary() {
+      const a = calcAgg(viewMonth, viewMode);
+      const cards = [
+        { title: "수주 합계 (VAT 포함)", goal: a.orderGoal, act: a.orderAct, cls: "" },
+        { title: "매출 합계 (VAT 별도)", goal: a.salesGoal, act: a.salesAct, cls: "good" },
+        { title: "이윤 합계 (VAT 별도)", goal: a.profitGoal, act: a.profitAct, cls: "good" }
+      ];
+      document.getElementById("kpiCards").innerHTML = cards.map(c => {
+        const rateNum = c.goal ? (c.act / c.goal) * 100 : 0;
+        const remain = Math.max(0, c.goal - c.act);
+        return `<div class="card">
+          <div class="kpi-head"><span class="kpi-title">${c.title}</span><span class="kpi-rate">${pct(c.act, c.goal)}</span></div>
+          <div class="kpi-val">${fmt(c.act)} <span style="font-size:12px;font-weight:500;color:var(--muted);">/ ${fmt(c.goal)}</span></div>
+          <div class="kpi-sub">남은 금액: ${fmt(remain)} 백만원</div>
+          <div class="progress-bg"><div class="progress-fill ${c.cls}" style="width:${Math.min(100, Math.max(0, rateNum))}%"></div></div>
+        </div>`;
+      }).join("");
+
+      const getV = (arr) => viewMode === "cum" ? sum(arr, viewMonth) : (arr[viewMonth] || 0);
+      document.getElementById("orderBreakdown").innerHTML = Object.values(db.order).map(o => {
+        const g = getV(o.goal), ac = getV(o.act), r = g ? (ac / g) * 100 : 0;
+        return `<div class="list-item">
+          <div><div class="li-name">${o.name}</div><div class="li-meta">목표 ${fmt(g)} · 잔여 ${fmt(Math.max(0, g - ac))}</div></div>
+          <div class="li-right"><div class="li-val">${fmt(ac)}</div><div class="li-rate ${r >= 100 ? "over" : ""}">${pct(ac, g)}</div></div>
+        </div>`;
+      }).join("");
+
+      const spRows = [
+        { name: "관급 매출", g: getV(db.sales.gov.goal), ac: getV(db.sales.gov.act) },
+        { name: "민간 매출", g: getV(db.sales.private.goal), ac: getV(db.sales.private.act) },
+        { name: "관급 이윤", g: getV(db.profitGoal.gov), ac: getV(db.sales.gov.act) - getV(db.purchase.gov.act) },
+        { name: "민간 이윤", g: getV(db.profitGoal.private), ac: getV(db.sales.private.act) - getV(db.purchase.private.act) }
+      ];
+      document.getElementById("salesProfitBreakdown").innerHTML = spRows.map(o => {
+        const r = o.g ? (o.ac / o.g) * 100 : 0;
+        return `<div class="list-item">
+          <div><div class="li-name">${o.name}</div><div class="li-meta">목표 ${fmt(o.g)} · 잔여 ${fmt(Math.max(0, o.g - o.ac))}</div></div>
+          <div class="li-right"><div class="li-val">${fmt(o.ac)}</div><div class="li-rate ${r >= 100 ? "over" : ""}">${pct(o.ac, o.g)}</div></div>
+        </div>`;
+      }).join("");
+
+      document.getElementById("noticeBox").textContent =
+        `${MONTHS[viewMonth]}말 기준 매출(${fmt(a.salesAct)})과 매입(${fmt(a.purAct)})이 반영되어 이윤(${fmt(a.profitAct)}, 이익률 ${a.salesAct ? ((a.profitAct / a.salesAct)*100).toFixed(1) : 0}%)이 자동 계산되었습니다. (매출·매입 실적은 11월에 입력됨)`;
+    }
+
+    function renderChart() {
+      const titles = {
+        orderTotal: "수주 합계 누계 추이 (막대: 실적, 선: 목표)",
+        govArch: "관급 건축 누계 추이",
+        privateOrder: "민간 수주 누계 추이",
+        salesTotal: "매출 합계 누계 추이",
+        profitTotal: "이윤 합계 누계 추이"
+      };
+      document.getElementById("chartTitle").textContent = titles[activeSeries];
+      const goalSeries = [], actSeries = [];
+      for (let i = 0; i < 12; i++) {
+        if (activeSeries === "orderTotal") {
+          const a = calcAgg(i, "cum"); goalSeries.push(a.orderGoal); actSeries.push(a.orderAct);
+        } else if (activeSeries === "govArch") {
+          goalSeries.push(sum(db.order.govArch.goal, i)); actSeries.push(sum(db.order.govArch.act, i));
+        } else if (activeSeries === "privateOrder") {
+          goalSeries.push(sum(db.order.private.goal, i)); actSeries.push(sum(db.order.private.act, i));
+        } else if (activeSeries === "salesTotal") {
+          const a = calcAgg(i, "cum"); goalSeries.push(a.salesGoal); actSeries.push(a.salesAct);
+        } else if (activeSeries === "profitTotal") {
+          const a = calcAgg(i, "cum"); goalSeries.push(a.profitGoal); actSeries.push(a.profitAct);
+        }
+      }
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(document.getElementById("trendChart"), {
+        type: "bar",
+        data: {
+          labels: MONTHS,
+          datasets: [
+            { type: "line", label: "누계 목표", data: goalSeries, borderColor: "#1e3a5f", backgroundColor: "#1e3a5f", borderWidth: 2, pointRadius: 2, tension: 0.2 },
+            { type: "bar", label: "누계 실적", data: actSeries, backgroundColor: "rgba(37, 99, 235, 0.75)", borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: "bottom" } },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+    }
+
+    function renderInputForm() {
+      const m = Number(document.getElementById("inputMonth").value);
+      const fields = [
+        { k: "order.govArch", label: "수주 · 관급 건축", val: db.order.govArch.act[m] },
+        { k: "order.govCivil", label: "수주 · 관급 토목", val: db.order.govCivil.act[m] },
+        { k: "order.govLand", label: "수주 · 관급 조경", val: db.order.govLand.act[m] },
+        { k: "order.govElec", label: "수주 · 관급 전기", val: db.order.govElec.act[m] },
+        { k: "order.govFire", label: "수주 · 관급 소방", val: db.order.govFire.act[m] },
+        { k: "order.private", label: "수주 · 민간", val: db.order.private.act[m] },
+        { k: "order.dev", label: "수주 · 사업개발", val: db.order.dev.act[m] },
+        { k: "sales.gov", label: "매출 · 관급", val: db.sales.gov.act[m] },
+        { k: "sales.private", label: "매출 · 민간", val: db.sales.private.act[m] },
+        { k: "sales.dev", label: "매출 · 사업개발", val: db.sales.dev.act[m] },
+        { k: "purchase.gov", label: "매입 · 관급", val: db.purchase.gov.act[m] },
+        { k: "purchase.private", label: "매입 · 민간", val: db.purchase.private.act[m] },
+        { k: "purchase.dev", label: "매입 · 사업개발", val: db.purchase.dev.act[m] }
+      ];
+      document.getElementById("inputForm").innerHTML = fields.map(f => `
+        <div class="form-row">
+          <label>${f.label}</label>
+          <input type="number" step="1" data-key="${f.k}" value="${f.val === null ? "" : f.val}" placeholder="미입력" />
+        </div>
+      `).join("");
+      updateProfitPreview();
+      document.querySelectorAll("#inputForm input").forEach(el => el.addEventListener("input", updateProfitPreview));
+    }
+
+    function updateProfitPreview() {
+      const valOf = (k) => {
+        const el = document.querySelector(`#inputForm input[data-key="${k}"]`);
+        return el && el.value !== "" ? Number(el.value) : 0;
+      };
+      const s = valOf("sales.gov") + valOf("sales.private") + valOf("sales.dev");
+      const p = valOf("purchase.gov") + valOf("purchase.private") + valOf("purchase.dev");
+      document.getElementById("calcProfitLabel").textContent = `${fmt(s - p)} 백만원`;
+    }
+
+    function renderAll() { renderSummary(); renderChart(); }
+
+    document.querySelectorAll("nav.tabs button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("nav.tabs button").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+        if (btn.dataset.tab === "chart") renderChart();
+        if (btn.dataset.tab === "input") renderInputForm();
+      });
+    });
+
+    document.getElementById("mode-cum").addEventListener("click", () => {
+      viewMode = "cum";
+      document.getElementById("mode-cum").classList.add("active");
+      document.getElementById("mode-mon").classList.remove("active");
+      renderSummary();
+    });
+    document.getElementById("mode-mon").addEventListener("click", () => {
+      viewMode = "mon";
+      document.getElementById("mode-mon").classList.add("active");
+      document.getElementById("mode-cum").classList.remove("active");
+      renderSummary();
+    });
+
+    document.querySelectorAll("#chartChips .chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll("#chartChips .chip").forEach(c => c.classList.remove("active"));
+        chip.classList.add("active");
+        activeSeries = chip.dataset.series;
+        renderChart();
+      });
+    });
+
+    document.getElementById("saveBtn").addEventListener("click", () => {
+      const m = Number(document.getElementById("inputMonth").value);
+      document.querySelectorAll("#inputForm input").forEach(el => {
+        const [grp, key] = el.dataset.key.split(".");
+        db[grp][key].act[m] = el.value === "" ? null : Number(el.value);
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      renderAll();
+      showToast(`${MONTHS[m]} 실적이 저장되었습니다.`);
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      db = JSON.parse(JSON.stringify(DEFAULT_DATA));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      renderInputForm();
+      renderAll();
+      showToast("11월 이동 반영 데이터로 복원했습니다.");
+    });
+
+    initSelectors();
+    if (localStorage.getItem(AUTH_KEY) === "ok" || sessionStorage.getItem(AUTH_KEY) === "ok") {
+      unlockApp();
+    }
+  </script>
+</body>
+</html>
